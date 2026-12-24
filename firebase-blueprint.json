@@ -1,0 +1,373 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII isolated to owner and admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["beneficiary", "volunteer", "organization", "admin"] },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "phone": { "type": "string", "maxLength": 24 },
+        "organizationName": { "type": "string", "maxLength": 120 },
+        "verified": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "district", "verified", "createdAt", "updatedAt"]
+    },
+    "BeneficiaryRecord": {
+      "title": "BeneficiaryRecord",
+      "description": "Isolated beneficiary household intake record without public visibility.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "maskedLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "householdSize": { "type": "integer" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ur", "roman_ur"] },
+        "vulnerabilityNote": { "type": "string", "maxLength": 400 },
+        "caseVerified": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "maskedLabel", "district", "householdSize", "preferredLanguage", "caseVerified", "createdAt", "updatedAt"]
+    },
+    "VolunteerProfile": {
+      "title": "VolunteerProfile",
+      "description": "Volunteer dispatch profile with district, skills, and availability.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "skills": { "type": "array" },
+        "availability": { "type": "string", "enum": ["available", "busy", "offline"] },
+        "hasVehicle": { "type": "boolean" },
+        "completedTasksCount": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "district", "skills", "availability", "hasVehicle", "completedTasksCount", "verified", "createdAt", "updatedAt"]
+    },
+    "OrganizationProfile": {
+      "title": "OrganizationProfile",
+      "description": "Registered welfare organization directory entry and operational capacity.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "primaryDistrict": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "districtsServed": { "type": "array" },
+        "categories": { "type": "array" },
+        "helpline": { "type": "string", "maxLength": 32 },
+        "activeCapacity": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "primaryDistrict", "districtsServed", "categories", "activeCapacity", "verified", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible non-PII directory entry for volunteers and verified organizations.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["beneficiary", "volunteer", "organization", "admin"] },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "organizationName": { "type": "string", "maxLength": 120 },
+        "verified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "district", "verified", "updatedAt"]
+    },
+    "AssistanceRequest": {
+      "title": "AssistanceRequest",
+      "description": "Community welfare assistance request with privacy-preserving label and mandatory human verification.",
+      "type": "object",
+      "properties": {
+        "beneficiaryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "title": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "area": { "type": "string", "maxLength": 80 },
+        "householdSize": { "type": "integer" },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": { "type": "string", "enum": ["pending", "under_review", "matched", "in_progress", "completed", "needs_human_review", "waitlisted", "cancelled", "rejected"] },
+        "matchedOrgId": { "type": "string", "maxLength": 128 },
+        "matchedOrgName": { "type": "string", "maxLength": 120 },
+        "assignedVolunteerId": { "type": "string", "maxLength": 128 },
+        "assignedVolunteerLabel": { "type": "string", "maxLength": 80 },
+        "humanVerified": { "type": "boolean" },
+        "aiTriageNote": { "type": "string", "maxLength": 400 },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "duplicateFingerprint": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["beneficiaryId", "beneficiaryLabel", "category", "title", "description", "district", "householdSize", "urgency", "status", "humanVerified", "createdAt", "updatedAt"]
+    },
+    "ResourceItem": {
+      "title": "ResourceItem",
+      "description": "Welfare organization supply stock tracked by district, category, and optional expiry date.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "quantity": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lowStockThreshold": { "type": "integer" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "batchCode": { "type": "string", "maxLength": 64 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "orgName", "name", "category", "district", "quantity", "unit", "lowStockThreshold", "createdAt", "updatedAt"]
+    },
+    "ResourceMatch": {
+      "title": "ResourceMatch",
+      "description": "Score-backed match connecting an assistance request to an organization inventory item.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchScore": { "type": "integer" },
+        "rationale": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["proposed", "approved", "fulfilled", "released"] },
+        "humanApproved": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "resourceId", "orgId", "beneficiaryId", "matchScore", "status", "humanApproved", "createdAt", "updatedAt"]
+    },
+    "VolunteerAssignment": {
+      "title": "VolunteerAssignment",
+      "description": "Dispatch task assigning a volunteer to deliver a matched assistance request.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "volunteerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "status": { "type": "string", "enum": ["assigned", "accepted", "en_route", "completed", "cancelled"] },
+        "dispatchScore": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "volunteerId", "orgId", "beneficiaryId", "district", "status", "createdAt", "updatedAt"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Monetary or in-kind donation pledge tracked transparently.",
+      "type": "object",
+      "properties": {
+        "donorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "donorLabel": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["monetary", "in_kind"] },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "amountPkr": { "type": "integer" },
+        "itemDescription": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pledged", "received", "allocated", "cancelled"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["donorId", "donorLabel", "orgId", "type", "category", "district", "amountPkr", "status", "createdAt", "updatedAt"]
+    },
+    "DonationTransaction": {
+      "title": "DonationTransaction",
+      "description": "Append-only ledger record verifying donation movement.",
+      "type": "object",
+      "properties": {
+        "donationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountPkr": { "type": "integer" },
+        "referenceCode": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "entryType": { "type": "string", "enum": ["receipt", "allocation", "refund"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["donationId", "orgId", "recordedBy", "amountPkr", "referenceCode", "entryType", "createdAt"]
+    },
+    "Distribution": {
+      "title": "Distribution",
+      "description": "Confirmed assistance handoff record linking request, org, and volunteer.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orgId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "volunteerId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "quantityDelivered": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["scheduled", "delivered", "confirmed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "orgId", "beneficiaryId", "category", "district", "quantityDelivered", "unit", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Private user-scoped notification item.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "type": { "type": "string", "enum": ["request", "match", "dispatch", "alert", "review", "expiry"] },
+        "read": { "type": "boolean" },
+        "relatedEntityId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "title", "body", "type", "read", "createdAt"]
+    },
+    "CommunityAlert": {
+      "title": "CommunityAlert",
+      "description": "District-targeted community welfare advisory published by verified organizations or admins.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "district": { "type": "string", "enum": ["All", "Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "urgent"] },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "active": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "title", "message", "district", "severity", "category", "active", "createdAt", "updatedAt"]
+    },
+    "ApplicationReview": {
+      "title": "ApplicationReview",
+      "description": "Human caseworker review and duplicate-screening note (no automatic rejections).",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "decision": { "type": "string", "enum": ["needs_info", "flagged_duplicate", "verified_eligible", "escalated"] },
+        "duplicateScore": { "type": "integer" },
+        "notes": { "type": "string", "minLength": 4, "maxLength": 800 },
+        "humanReviewed": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "reviewerId", "decision", "notes", "humanReviewed", "createdAt"]
+    },
+    "DemandPrediction": {
+      "title": "DemandPrediction",
+      "description": "District/category forecast generated by baseline moving average or external Python/scikit-learn ML service.",
+      "type": "object",
+      "properties": {
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "periodLabel": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "predictedDemand": { "type": "integer" },
+        "confidence": { "type": "integer" },
+        "method": { "type": "string", "enum": ["baseline_moving_average", "sklearn_ml_service"] },
+        "modelVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["createdBy", "district", "category", "periodLabel", "predictedDemand", "confidence", "method", "modelVersion", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only audit log for sensitive welfare and security actions.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorRole": { "type": "string", "enum": ["beneficiary", "volunteer", "organization", "admin"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    },
+    "WaitingListEntry": {
+      "title": "WaitingListEntry",
+      "description": "Prioritized waiting list entry when immediate stock is exhausted.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["food", "medicine", "education", "shelter", "financial", "emergency"] },
+        "district": { "type": "string", "enum": ["Korangi", "Lyari", "Orangi", "Malir", "Gulshan", "Saddar", "Central", "Keamari"] },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "priorityScore": { "type": "integer" },
+        "status": { "type": "string", "enum": ["waiting", "notified", "allocated", "closed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "beneficiaryId", "category", "district", "urgency", "priorityScore", "status", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["uid", "active"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Owner/admin isolated PII user profiles." },
+    "/beneficiaries/{beneficiaryId}": { "schema": { "$ref": "#/entities/BeneficiaryRecord" }, "description": "Restricted household intake records for beneficiaries." },
+    "/volunteers/{volunteerId}": { "schema": { "$ref": "#/entities/VolunteerProfile" }, "description": "Volunteer availability, skills, and dispatch profiles." },
+    "/organizations/{orgId}": { "schema": { "$ref": "#/entities/OrganizationProfile" }, "description": "Registered welfare organizations and capacities." },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Publicly readable non-PII profile cards for organizations and volunteers." },
+    "/assistance_requests/{requestId}": { "schema": { "$ref": "#/entities/AssistanceRequest" }, "description": "Canonical assistance requests with duplicate fingerprinting and human verification." },
+    "/requests/{requestId}": { "schema": { "$ref": "#/entities/AssistanceRequest" }, "description": "Legacy active requests collection retained for existing dashboard compatibility." },
+    "/resource_inventory/{itemId}": { "schema": { "$ref": "#/entities/ResourceItem" }, "description": "District inventory with expiry date and batch tracking." },
+    "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceItem" }, "description": "Legacy active resources collection retained for existing dashboard compatibility." },
+    "/resource_matches/{matchId}": { "schema": { "$ref": "#/entities/ResourceMatch" }, "description": "Human-approved matches linking requests and stock items." },
+    "/volunteer_assignments/{assignmentId}": { "schema": { "$ref": "#/entities/VolunteerAssignment" }, "description": "Smart volunteer dispatch assignments." },
+    "/donations/{donationId}": { "schema": { "$ref": "#/entities/Donation" }, "description": "Monetary and in-kind donation pledges." },
+    "/donation_transactions/{txId}": { "schema": { "$ref": "#/entities/DonationTransaction" }, "description": "Immutable donation ledger transactions." },
+    "/distributions/{distributionId}": { "schema": { "$ref": "#/entities/Distribution" }, "description": "Verified aid distribution records." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User-isolated notification feed." },
+    "/community_alerts/{alertId}": { "schema": { "$ref": "#/entities/CommunityAlert" }, "description": "Location-based community welfare alerts." },
+    "/application_reviews/{reviewId}": { "schema": { "$ref": "#/entities/ApplicationReview" }, "description": "Human caseworker reviews and duplicate/anomaly flags." },
+    "/demand_predictions/{predictionId}": { "schema": { "$ref": "#/entities/DemandPrediction" }, "description": "Forecasted district demand series (baseline or ML service)." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only security and workflow audit log." },
+    "/waiting_lists/{entryId}": { "schema": { "$ref": "#/entities/WaitingListEntry" }, "description": "Prioritized waiting list for temporarily unmet needs." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Read-only admin authorization lookup collection." }
+  }
+}

@@ -1,0 +1,1015 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Core Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'mr.salmanmemon32@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function hasRole(r) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        userRole() == r;
+    }
+
+    function isOrgOrAdmin() {
+      return isAdmin() || hasRole('organization');
+    }
+
+    function isValidDistrict(d) {
+      return d is string && d in ['Korangi', 'Lyari', 'Orangi', 'Malir', 'Gulshan', 'Saddar', 'Central', 'Keamari'];
+    }
+
+    function isValidCategory(c) {
+      return c is string && c in ['food', 'medicine', 'education', 'shelter', 'financial', 'emergency'];
+    }
+
+    function isValidUrgency(u) {
+      return u is string && u in ['low', 'medium', 'high', 'critical'];
+    }
+
+    function isValidRequestStatus(s) {
+      return s is string && s in ['pending', 'under_review', 'matched', 'in_progress', 'completed', 'needs_human_review', 'waitlisted', 'cancelled', 'rejected'];
+    }
+
+    function isOptionalBoundedString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isBoundedStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 60));
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'district', 'verified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'district', 'phone', 'organizationName', 'verified', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.role is string && data.role in ['beneficiary', 'volunteer', 'organization', 'admin']
+        && isValidDistrict(data.district)
+        && isOptionalBoundedString(data, 'phone', 24)
+        && isOptionalBoundedString(data, 'organizationName', 120)
+        && data.verified is bool
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBeneficiaryRecord(data) {
+      return data.keys().hasAll(['uid', 'maskedLabel', 'district', 'householdSize', 'preferredLanguage', 'caseVerified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'maskedLabel', 'district', 'householdSize', 'preferredLanguage', 'vulnerabilityNote', 'caseVerified', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.maskedLabel is string && data.maskedLabel.size() >= 2 && data.maskedLabel.size() <= 60
+        && isValidDistrict(data.district)
+        && data.householdSize is int && data.householdSize >= 1 && data.householdSize <= 20
+        && data.preferredLanguage is string && data.preferredLanguage in ['en', 'ur', 'roman_ur']
+        && isOptionalBoundedString(data, 'vulnerabilityNote', 400)
+        && data.caseVerified is bool
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVolunteerProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'district', 'skills', 'availability', 'hasVehicle', 'completedTasksCount', 'verified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'district', 'skills', 'availability', 'hasVehicle', 'completedTasksCount', 'verified', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && isValidDistrict(data.district)
+        && isBoundedStringArray(data.skills, 10)
+        && data.availability is string && data.availability in ['available', 'busy', 'offline']
+        && data.hasVehicle is bool
+        && data.completedTasksCount is int && data.completedTasksCount >= 0 && data.completedTasksCount <= 100000
+        && data.verified is bool
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrganizationProfile(data) {
+      return data.keys().hasAll(['uid', 'name', 'primaryDistrict', 'districtsServed', 'categories', 'activeCapacity', 'verified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'primaryDistrict', 'districtsServed', 'categories', 'helpline', 'activeCapacity', 'verified', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isValidDistrict(data.primaryDistrict)
+        && isBoundedStringArray(data.districtsServed, 8)
+        && isBoundedStringArray(data.categories, 6)
+        && isOptionalBoundedString(data, 'helpline', 32)
+        && data.activeCapacity is int && data.activeCapacity >= 0 && data.activeCapacity <= 100000
+        && data.verified is bool
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'district', 'verified', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'district', 'organizationName', 'verified', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+        && data.role is string && data.role in ['beneficiary', 'volunteer', 'organization', 'admin']
+        && isValidDistrict(data.district)
+        && isOptionalBoundedString(data, 'organizationName', 120)
+        && data.verified is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssistanceRequest(data) {
+      return data.keys().hasAll(['beneficiaryId', 'beneficiaryLabel', 'category', 'title', 'description', 'district', 'householdSize', 'urgency', 'status', 'humanVerified', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['beneficiaryId', 'beneficiaryLabel', 'category', 'title', 'description', 'district', 'area', 'householdSize', 'urgency', 'status', 'matchedOrgId', 'matchedOrgName', 'assignedVolunteerId', 'assignedVolunteerLabel', 'humanVerified', 'aiTriageNote', 'rejectionReason', 'duplicateFingerprint', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.beneficiaryId)
+        && data.beneficiaryLabel is string && data.beneficiaryLabel.size() >= 2 && data.beneficiaryLabel.size() <= 60
+        && isValidCategory(data.category)
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 140
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 1200
+        && isValidDistrict(data.district)
+        && isOptionalBoundedString(data, 'area', 80)
+        && data.householdSize is int && data.householdSize >= 1 && data.householdSize <= 20
+        && isValidUrgency(data.urgency)
+        && isValidRequestStatus(data.status)
+        && isOptionalBoundedString(data, 'matchedOrgId', 128)
+        && isOptionalBoundedString(data, 'matchedOrgName', 120)
+        && isOptionalBoundedString(data, 'assignedVolunteerId', 128)
+        && isOptionalBoundedString(data, 'assignedVolunteerLabel', 80)
+        && data.humanVerified is bool
+        && isOptionalBoundedString(data, 'aiTriageNote', 400)
+        && isOptionalBoundedString(data, 'rejectionReason', 400)
+        && isOptionalBoundedString(data, 'duplicateFingerprint', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResourceItem(data) {
+      return data.keys().hasAll(['ownerId', 'orgName', 'name', 'category', 'district', 'quantity', 'unit', 'lowStockThreshold', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'orgName', 'name', 'category', 'district', 'quantity', 'unit', 'lowStockThreshold', 'expiresAt', 'batchCode', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.orgName is string && data.orgName.size() >= 2 && data.orgName.size() <= 120
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isValidCategory(data.category)
+        && isValidDistrict(data.district)
+        && data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40
+        && data.lowStockThreshold is int && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 100000
+        && isOptionalBoundedString(data, 'expiresAt', 40)
+        && isOptionalBoundedString(data, 'batchCode', 64)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResourceMatch(data) {
+      return data.keys().hasAll(['requestId', 'resourceId', 'orgId', 'beneficiaryId', 'matchScore', 'status', 'humanApproved', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'resourceId', 'orgId', 'beneficiaryId', 'matchScore', 'rationale', 'status', 'humanApproved', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.resourceId)
+        && isValidId(data.orgId)
+        && isValidId(data.beneficiaryId)
+        && data.matchScore is int && data.matchScore >= 0 && data.matchScore <= 100
+        && isOptionalBoundedString(data, 'rationale', 400)
+        && data.status is string && data.status in ['proposed', 'approved', 'fulfilled', 'released']
+        && data.humanApproved is bool
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVolunteerAssignment(data) {
+      return data.keys().hasAll(['requestId', 'volunteerId', 'orgId', 'beneficiaryId', 'district', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'volunteerId', 'orgId', 'beneficiaryId', 'district', 'status', 'dispatchScore', 'notes', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.volunteerId)
+        && isValidId(data.orgId)
+        && isValidId(data.beneficiaryId)
+        && isValidDistrict(data.district)
+        && data.status is string && data.status in ['assigned', 'accepted', 'en_route', 'completed', 'cancelled']
+        && (!( 'dispatchScore' in data ) || (data.dispatchScore is int && data.dispatchScore >= 0 && data.dispatchScore <= 100))
+        && isOptionalBoundedString(data, 'notes', 400)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDonation(data) {
+      return data.keys().hasAll(['donorId', 'donorLabel', 'orgId', 'type', 'category', 'district', 'amountPkr', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['donorId', 'donorLabel', 'orgId', 'type', 'category', 'district', 'amountPkr', 'itemDescription', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.donorId)
+        && data.donorLabel is string && data.donorLabel.size() >= 2 && data.donorLabel.size() <= 100
+        && isValidId(data.orgId)
+        && data.type is string && data.type in ['monetary', 'in_kind']
+        && isValidCategory(data.category)
+        && isValidDistrict(data.district)
+        && data.amountPkr is int && data.amountPkr >= 0 && data.amountPkr <= 100000000
+        && isOptionalBoundedString(data, 'itemDescription', 240)
+        && data.status is string && data.status in ['pledged', 'received', 'allocated', 'cancelled']
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDonationTransaction(data) {
+      return data.keys().hasAll(['donationId', 'orgId', 'recordedBy', 'amountPkr', 'referenceCode', 'entryType', 'createdAt'])
+        && data.keys().hasOnly(['donationId', 'orgId', 'recordedBy', 'amountPkr', 'referenceCode', 'entryType', 'notes', 'isDemo', 'createdAt'])
+        && isValidId(data.donationId)
+        && isValidId(data.orgId)
+        && isValidId(data.recordedBy)
+        && data.amountPkr is int && data.amountPkr >= 0 && data.amountPkr <= 100000000
+        && data.referenceCode is string && data.referenceCode.size() >= 3 && data.referenceCode.size() <= 80
+        && data.entryType is string && data.entryType in ['receipt', 'allocation', 'refund']
+        && isOptionalBoundedString(data, 'notes', 300)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDistribution(data) {
+      return data.keys().hasAll(['requestId', 'orgId', 'beneficiaryId', 'category', 'district', 'quantityDelivered', 'unit', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'orgId', 'beneficiaryId', 'volunteerId', 'category', 'district', 'quantityDelivered', 'unit', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.orgId)
+        && isValidId(data.beneficiaryId)
+        && isOptionalBoundedString(data, 'volunteerId', 128)
+        && isValidCategory(data.category)
+        && isValidDistrict(data.district)
+        && data.quantityDelivered is int && data.quantityDelivered >= 1 && data.quantityDelivered <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40
+        && data.status is string && data.status in ['scheduled', 'delivered', 'confirmed']
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientId', 'title', 'body', 'type', 'read', 'createdAt'])
+        && data.keys().hasOnly(['recipientId', 'title', 'body', 'type', 'read', 'relatedEntityId', 'isDemo', 'createdAt'])
+        && isValidId(data.recipientId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 400
+        && data.type is string && data.type in ['request', 'match', 'dispatch', 'alert', 'review', 'expiry']
+        && data.read is bool
+        && isOptionalBoundedString(data, 'relatedEntityId', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityAlert(data) {
+      return data.keys().hasAll(['authorId', 'title', 'message', 'district', 'severity', 'category', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'title', 'message', 'district', 'severity', 'category', 'active', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 800
+        && data.district is string && data.district in ['All', 'Korangi', 'Lyari', 'Orangi', 'Malir', 'Gulshan', 'Saddar', 'Central', 'Keamari']
+        && data.severity is string && data.severity in ['info', 'warning', 'urgent']
+        && isValidCategory(data.category)
+        && data.active is bool
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApplicationReview(data) {
+      return data.keys().hasAll(['requestId', 'reviewerId', 'decision', 'notes', 'humanReviewed', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'reviewerId', 'decision', 'duplicateScore', 'notes', 'humanReviewed', 'isDemo', 'createdAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.reviewerId)
+        && data.decision is string && data.decision in ['needs_info', 'flagged_duplicate', 'verified_eligible', 'escalated']
+        && (!('duplicateScore' in data) || (data.duplicateScore is int && data.duplicateScore >= 0 && data.duplicateScore <= 100))
+        && data.notes is string && data.notes.size() >= 4 && data.notes.size() <= 800
+        && data.humanReviewed == true
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDemandPrediction(data) {
+      return data.keys().hasAll(['createdBy', 'district', 'category', 'periodLabel', 'predictedDemand', 'confidence', 'method', 'modelVersion', 'createdAt'])
+        && data.keys().hasOnly(['createdBy', 'district', 'category', 'periodLabel', 'predictedDemand', 'confidence', 'method', 'modelVersion', 'isDemo', 'createdAt'])
+        && isValidId(data.createdBy)
+        && isValidDistrict(data.district)
+        && isValidCategory(data.category)
+        && data.periodLabel is string && data.periodLabel.size() >= 3 && data.periodLabel.size() <= 40
+        && data.predictedDemand is int && data.predictedDemand >= 0 && data.predictedDemand <= 1000000
+        && data.confidence is int && data.confidence >= 0 && data.confidence <= 100
+        && data.method is string && data.method in ['baseline_moving_average', 'sklearn_ml_service']
+        && data.modelVersion is string && data.modelVersion.size() >= 1 && data.modelVersion.size() <= 40
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.actorId)
+        && data.actorRole is string && data.actorRole in ['beneficiary', 'volunteer', 'organization', 'admin']
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 64
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWaitingListEntry(data) {
+      return data.keys().hasAll(['requestId', 'beneficiaryId', 'category', 'district', 'urgency', 'priorityScore', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'beneficiaryId', 'category', 'district', 'urgency', 'priorityScore', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.beneficiaryId)
+        && isValidCategory(data.category)
+        && isValidDistrict(data.district)
+        && isValidUrgency(data.urgency)
+        && data.priorityScore is int && data.priorityScore >= 0 && data.priorityScore <= 100
+        && data.status is string && data.status in ['waiting', 'notified', 'allocated', 'closed']
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------- 1. users (PII Isolated) ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role in ['beneficiary', 'volunteer', 'organization'] && incoming().verified == false) ||
+          isAdmin()
+        );
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'district', 'phone', 'organizationName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- 2. beneficiaries (Private Household Records) ----------
+    match /beneficiaries/{beneficiaryId} {
+      allow get: if isValidId(beneficiaryId) && (isOwner(beneficiaryId) || isOrgOrAdmin());
+      allow list: if isOrgOrAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(beneficiaryId)
+        && isValidBeneficiaryRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(beneficiaryId) && incoming().uid == request.auth.uid && incoming().caseVerified == false)
+        );
+      allow update: if isEmailVerified()
+        && isValidId(beneficiaryId)
+        && isValidBeneficiaryRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(beneficiaryId)
+            && incoming().caseVerified == existing().caseVerified
+            && incoming().diff(existing()).affectedKeys().hasOnly(['maskedLabel', 'district', 'householdSize', 'preferredLanguage', 'vulnerabilityNote', 'updatedAt'])
+          ) ||
+          (
+            hasRole('organization')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['caseVerified', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(beneficiaryId) && isAdmin();
+    }
+
+    // ---------- 3. volunteers ----------
+    match /volunteers/{volunteerId} {
+      allow get: if isValidId(volunteerId) && isSignedIn() && (isOwner(volunteerId) || isOrgOrAdmin());
+      allow list: if isSignedIn() && (isOrgOrAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(volunteerId)
+        && isValidVolunteerProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(volunteerId) && incoming().uid == request.auth.uid && incoming().verified == false && incoming().completedTasksCount == 0)
+        );
+      allow update: if isEmailVerified()
+        && isValidId(volunteerId)
+        && isValidVolunteerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(volunteerId)
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'district', 'skills', 'availability', 'hasVehicle', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(volunteerId) && isAdmin();
+    }
+
+    // ---------- 4. organizations ----------
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && isSignedIn();
+      allow list: if isSignedIn() && (isAdmin() || resource.data.verified == true || resource.data.uid == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(orgId)
+        && isValidOrganizationProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(orgId) && incoming().uid == request.auth.uid && incoming().verified == false)
+        );
+      allow update: if isEmailVerified()
+        && isValidId(orgId)
+        && isValidOrganizationProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(orgId)
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'primaryDistrict', 'districtsServed', 'categories', 'helpline', 'activeCapacity', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orgId) && isAdmin();
+    }
+
+    // ---------- Legacy publicProfiles (Non-PII directory) ----------
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || isAdmin() || existing().role in ['organization', 'volunteer']);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.role in ['organization', 'volunteer']);
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().role in ['beneficiary', 'volunteer', 'organization'] && incoming().verified == false) ||
+          isAdmin()
+        );
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'district', 'organizationName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ---------- 5. assistance_requests (+ legacy /requests) ----------
+    match /assistance_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isAdmin() ||
+        existing().beneficiaryId == request.auth.uid ||
+        hasRole('organization') ||
+        (hasRole('volunteer') && (existing().status in ['matched', 'in_progress'] || existing().assignedVolunteerId == request.auth.uid))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.beneficiaryId == request.auth.uid ||
+        hasRole('organization') ||
+        (hasRole('volunteer') && (resource.data.status in ['matched', 'in_progress'] || resource.data.assignedVolunteerId == request.auth.uid))
+      );
+      allow create: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidAssistanceRequest(incoming())
+        && (incoming().beneficiaryId == request.auth.uid || isAdmin())
+        && incoming().status == 'pending'
+        && incoming().humanVerified == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidAssistanceRequest(incoming())
+        && incoming().beneficiaryId == existing().beneficiaryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'completed' && (
+              (
+                existing().beneficiaryId == request.auth.uid
+                && existing().status == 'pending'
+                && (incoming().status == 'pending' || incoming().status == 'cancelled')
+                && incoming().humanVerified == existing().humanVerified
+                && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'district', 'area', 'householdSize', 'urgency', 'status', 'updatedAt'])
+              ) ||
+              (
+                hasRole('organization')
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'matchedOrgId', 'matchedOrgName', 'assignedVolunteerId', 'assignedVolunteerLabel', 'humanVerified', 'rejectionReason', 'updatedAt'])
+              ) ||
+              (
+                hasRole('volunteer')
+                && (
+                  (
+                    existing().status == 'matched'
+                    && incoming().status == 'in_progress'
+                    && incoming().assignedVolunteerId == request.auth.uid
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedVolunteerId', 'assignedVolunteerLabel', 'updatedAt'])
+                  ) ||
+                  (
+                    existing().assignedVolunteerId == request.auth.uid
+                    && existing().status == 'in_progress'
+                    && incoming().status == 'completed'
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                  )
+                )
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isAdmin() ||
+        existing().beneficiaryId == request.auth.uid ||
+        hasRole('organization') ||
+        (hasRole('volunteer') && (existing().status in ['matched', 'in_progress'] || existing().assignedVolunteerId == request.auth.uid))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.beneficiaryId == request.auth.uid ||
+        hasRole('organization') ||
+        (hasRole('volunteer') && (resource.data.status in ['matched', 'in_progress'] || resource.data.assignedVolunteerId == request.auth.uid))
+      );
+      allow create: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidAssistanceRequest(incoming())
+        && incoming().beneficiaryId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().humanVerified == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidAssistanceRequest(incoming())
+        && incoming().beneficiaryId == existing().beneficiaryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'completed' && (
+              (
+                existing().beneficiaryId == request.auth.uid
+                && existing().status == 'pending'
+                && (incoming().status == 'pending' || incoming().status == 'cancelled')
+                && incoming().humanVerified == existing().humanVerified
+                && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'district', 'area', 'householdSize', 'urgency', 'status', 'updatedAt'])
+              ) ||
+              (
+                hasRole('organization')
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'matchedOrgId', 'matchedOrgName', 'assignedVolunteerId', 'assignedVolunteerLabel', 'humanVerified', 'rejectionReason', 'updatedAt'])
+              ) ||
+              (
+                hasRole('volunteer')
+                && (
+                  (
+                    existing().status == 'matched'
+                    && incoming().status == 'in_progress'
+                    && incoming().assignedVolunteerId == request.auth.uid
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedVolunteerId', 'assignedVolunteerLabel', 'updatedAt'])
+                  ) ||
+                  (
+                    existing().assignedVolunteerId == request.auth.uid
+                    && existing().status == 'in_progress'
+                    && incoming().status == 'completed'
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                  )
+                )
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // ---------- 6. resource_inventory (+ legacy /resources) ----------
+    match /resource_inventory/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid || hasRole('organization'));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid || hasRole('organization'));
+      allow create: if isEmailVerified()
+        && isValidId(itemId)
+        && isValidResourceItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && isOrgOrAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(itemId)
+        && isValidResourceItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'district', 'quantity', 'unit', 'lowStockThreshold', 'expiresAt', 'batchCode', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(itemId) && (isAdmin() || (isEmailVerified() && existing().ownerId == request.auth.uid));
+    }
+
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && isSignedIn() && (isAdmin() || existing().ownerId == request.auth.uid || hasRole('organization'));
+      allow list: if isSignedIn() && (isAdmin() || resource.data.ownerId == request.auth.uid || hasRole('organization'));
+      allow create: if isEmailVerified()
+        && isValidId(resourceId)
+        && isValidResourceItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && isOrgOrAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(resourceId)
+        && isValidResourceItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'district', 'quantity', 'unit', 'lowStockThreshold', 'expiresAt', 'batchCode', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(resourceId) && (isAdmin() || (isEmailVerified() && existing().ownerId == request.auth.uid));
+    }
+
+    // ---------- 7. resource_matches ----------
+    match /resource_matches/{matchId} {
+      allow get: if isValidId(matchId) && isSignedIn() && (
+        isOrgOrAdmin() ||
+        existing().beneficiaryId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isOrgOrAdmin() ||
+        resource.data.beneficiaryId == request.auth.uid
+      );
+      allow create: if isEmailVerified()
+        && isValidId(matchId)
+        && isValidResourceMatch(incoming())
+        && (isAdmin() || (hasRole('organization') && incoming().orgId == request.auth.uid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(matchId)
+        && isValidResourceMatch(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().resourceId == existing().resourceId
+        && incoming().beneficiaryId == existing().beneficiaryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            hasRole('organization')
+            && existing().orgId == request.auth.uid
+            && existing().status != 'fulfilled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'humanApproved', 'rationale', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    // ---------- 8. volunteer_assignments ----------
+    match /volunteer_assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && isSignedIn() && (
+        isOrgOrAdmin() ||
+        existing().volunteerId == request.auth.uid ||
+        existing().beneficiaryId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isOrgOrAdmin() ||
+        resource.data.volunteerId == request.auth.uid ||
+        resource.data.beneficiaryId == request.auth.uid
+      );
+      allow create: if isEmailVerified()
+        && isValidId(assignmentId)
+        && isValidVolunteerAssignment(incoming())
+        && (isAdmin() || (hasRole('organization') && incoming().orgId == request.auth.uid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(assignmentId)
+        && isValidVolunteerAssignment(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().orgId == existing().orgId
+        && incoming().beneficiaryId == existing().beneficiaryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'completed' && (
+              (
+                hasRole('organization')
+                && existing().orgId == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'volunteerId', 'notes', 'updatedAt'])
+              ) ||
+              (
+                existing().volunteerId == request.auth.uid
+                && incoming().volunteerId == existing().volunteerId
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(assignmentId) && isAdmin();
+    }
+
+    // ---------- 9. donations ----------
+    match /donations/{donationId} {
+      allow get: if isValidId(donationId) && isSignedIn() && (
+        isAdmin() ||
+        existing().donorId == request.auth.uid ||
+        existing().orgId == request.auth.uid ||
+        hasRole('organization')
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        resource.data.donorId == request.auth.uid ||
+        resource.data.orgId == request.auth.uid
+      );
+      allow create: if isEmailVerified()
+        && isValidId(donationId)
+        && isValidDonation(incoming())
+        && (incoming().donorId == request.auth.uid || isAdmin())
+        && incoming().status == 'pledged'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(donationId)
+        && isValidDonation(incoming())
+        && incoming().donorId == existing().donorId
+        && incoming().orgId == existing().orgId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            hasRole('organization')
+            && existing().orgId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(donationId) && isAdmin();
+    }
+
+    // ---------- 10. donation_transactions (Immutable Ledger) ----------
+    match /donation_transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (isAdmin() || existing().orgId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.orgId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(txId)
+        && isValidDonationTransaction(incoming())
+        && incoming().recordedBy == request.auth.uid
+        && (isAdmin() || (hasRole('organization') && incoming().orgId == request.auth.uid))
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ---------- 11. distributions ----------
+    match /distributions/{distributionId} {
+      allow get: if isValidId(distributionId) && isSignedIn() && (
+        isOrgOrAdmin() ||
+        existing().beneficiaryId == request.auth.uid ||
+        existing().volunteerId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isOrgOrAdmin() ||
+        resource.data.beneficiaryId == request.auth.uid ||
+        resource.data.volunteerId == request.auth.uid
+      );
+      allow create: if isEmailVerified()
+        && isValidId(distributionId)
+        && isValidDistribution(incoming())
+        && (
+          isAdmin() ||
+          (hasRole('organization') && incoming().orgId == request.auth.uid) ||
+          (hasRole('volunteer') && incoming().volunteerId == request.auth.uid)
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(distributionId)
+        && isValidDistribution(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().orgId == existing().orgId
+        && incoming().beneficiaryId == existing().beneficiaryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status != 'confirmed' && (
+              (hasRole('organization') && existing().orgId == request.auth.uid) ||
+              (existing().beneficiaryId == request.auth.uid && incoming().status == 'confirmed')
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'volunteerId', 'quantityDelivered', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(distributionId) && isAdmin();
+    }
+
+    // ---------- 12. notifications (Recipient-Isolated) ----------
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (isAdmin() || existing().recipientId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.recipientId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && (isOrgOrAdmin() || incoming().recipientId == request.auth.uid)
+        && incoming().createdAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().recipientId == existing().recipientId
+        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || (existing().recipientId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read'])));
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isEmailVerified() && existing().recipientId == request.auth.uid));
+    }
+
+    // ---------- 13. community_alerts ----------
+    match /community_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn();
+      allow list: if isSignedIn() && (isAdmin() || resource.data.active == true);
+      allow create: if isEmailVerified()
+        && isValidId(alertId)
+        && isValidCommunityAlert(incoming())
+        && incoming().authorId == request.auth.uid
+        && isOrgOrAdmin()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(alertId)
+        && isValidCommunityAlert(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            hasRole('organization')
+            && existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'message', 'district', 'severity', 'category', 'active', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    // ---------- 14. application_reviews (Human Review Only) ----------
+    match /application_reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isOrgOrAdmin();
+      allow list: if isOrgOrAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(reviewId)
+        && isValidApplicationReview(incoming())
+        && incoming().reviewerId == request.auth.uid
+        && incoming().humanReviewed == true
+        && isOrgOrAdmin()
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // ---------- 15. demand_predictions ----------
+    match /demand_predictions/{predictionId} {
+      allow get: if isValidId(predictionId) && isOrgOrAdmin();
+      allow list: if isOrgOrAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(predictionId)
+        && isValidDemandPrediction(incoming())
+        && incoming().createdBy == request.auth.uid
+        && isAdmin()
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(predictionId) && isAdmin();
+    }
+
+    // ---------- 16. audit_logs (Strict Append-Only) ----------
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isEmailVerified()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && (
+          (isAdmin() && incoming().actorRole == 'admin') ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && incoming().actorRole == userRole())
+        )
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ---------- 17. waiting_lists ----------
+    match /waiting_lists/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (isOrgOrAdmin() || existing().beneficiaryId == request.auth.uid);
+      allow list: if isSignedIn() && (isOrgOrAdmin() || resource.data.beneficiaryId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(entryId)
+        && isValidWaitingListEntry(incoming())
+        && (isOrgOrAdmin() || incoming().beneficiaryId == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(entryId)
+        && isValidWaitingListEntry(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().beneficiaryId == existing().beneficiaryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isOrgOrAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['urgency', 'priorityScore', 'status', 'updatedAt']);
+      allow delete: if isValidId(entryId) && isAdmin();
+    }
+
+    // ---------- Trusted admin markers & startup probe ----------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+  }
+}

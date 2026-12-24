@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <rect width="64" height="64" rx="15" fill="#0B1E3D" />
+  <!-- Community connection network arc -->
+  <line x1="21.5" y1="18.5" x2="32" y2="12.5" stroke="#5EEAD4" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+  <line x1="42.5" y1="18.5" x2="32" y2="12.5" stroke="#5EEAD4" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+  <circle cx="32" cy="12.5" r="3" fill="#FFFFFF" />
+  <circle cx="21.5" cy="18.5" r="2.6" fill="#2DD4BF" />
+  <circle cx="42.5" cy="18.5" r="2.6" fill="#2DD4BF" />
+
+  <!-- Subtle minimal geometric heart -->
+  <path
+    d="M32 41.2L23.9 33.1C21.6 30.8 21.6 27 23.9 24.7C26.1 22.5 29.7 22.5 32 24.9C34.3 22.5 37.9 22.5 40.1 24.7C42.4 27 42.4 30.8 40.1 33.1L32 41.2Z"
+    fill="#14B8A6"
+  />
+  <circle cx="32" cy="31.2" r="2.1" fill="#FFFFFF" />
+
+  <!-- Left geometric helping hand arc -->
+  <path
+    d="M12.5 29.5C12.5 39.2 18.8 47.4 28.4 51.2C29.4 51.6 30.3 50.8 30.3 49.7V47.3C30.3 46.5 29.8 45.8 29.1 45.5C22.2 42.6 17.8 36.8 17.8 29.5C17.8 28.4 16.9 27.5 15.8 27.5H14.5C13.4 27.5 12.5 28.4 12.5 29.5Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Right geometric helping hand arc -->
+  <path
+    d="M51.5 29.5C51.5 39.2 45.2 47.4 35.6 51.2C34.6 51.6 33.7 50.8 33.7 49.7V47.3C33.7 46.5 34.2 45.8 34.9 45.5C41.8 42.6 46.2 36.8 46.2 29.5C46.2 28.4 47.1 27.5 48.2 27.5H49.5C50.6 27.5 51.5 28.4 51.5 29.5Z"
+    fill="#2DD4BF"
+  />
+</svg>

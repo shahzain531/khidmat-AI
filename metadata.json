@@ -1,0 +1,6 @@
+{
+  "name": "Khidmat AI",
+  "description": "Intelligent Community Welfare Network for Karachi, Pakistan connecting beneficiaries, verified welfare organizations, volunteers, and administrators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

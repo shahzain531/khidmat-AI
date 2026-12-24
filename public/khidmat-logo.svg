@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 56" width="268" height="56" fill="none">
+  <!-- Transparent-background geometric icon mark -->
+  <g transform="translate(4, 4)">
+    <line x1="13.5" y1="12.5" x2="24" y2="6.5" stroke="#0D9488" stroke-width="1.9" stroke-linecap="round" opacity="0.8" />
+    <line x1="34.5" y1="12.5" x2="24" y2="6.5" stroke="#0D9488" stroke-width="1.9" stroke-linecap="round" opacity="0.8" />
+    <circle cx="24" cy="6.5" r="2.6" fill="#0B1E3D" />
+    <circle cx="13.5" cy="12.5" r="2.2" fill="#0D9488" />
+    <circle cx="34.5" cy="12.5" r="2.2" fill="#0D9488" />
+
+    <path
+      d="M24 34.2L16.3 26.5C14.1 24.3 14.1 20.8 16.3 18.6C18.4 16.5 21.8 16.5 24 18.8C26.2 16.5 29.6 16.5 31.7 18.6C33.9 20.8 33.9 24.3 31.7 26.5L24 34.2Z"
+      fill="#0D9488"
+    />
+    <circle cx="24" cy="24.8" r="2.0" fill="#FFFFFF" />
+
+    <path
+      d="M5.5 22.8C5.5 32.1 11.4 39.8 20.5 43.4C21.5 43.8 22.4 43 22.4 41.9V39.6C22.4 38.8 21.9 38.1 21.2 37.8C14.7 35 10.6 29.6 10.6 22.8C10.6 21.7 9.7 20.8 8.6 20.8H7.5C6.4 20.8 5.5 21.7 5.5 22.8Z"
+      fill="#0B1E3D"
+    />
+    <path
+      d="M42.5 22.8C42.5 32.1 36.6 39.8 27.5 43.4C26.5 43.8 25.6 43 25.6 41.9V39.6C25.6 38.8 26.1 38.1 26.8 37.8C33.3 35 37.4 29.6 37.4 22.8C37.4 21.7 38.3 20.8 39.4 20.8H40.5C41.6 20.8 42.5 21.7 42.5 22.8Z"
+      fill="#0D9488"
+    />
+  </g>
+
+  <!-- Clean geometric wordmark -->
+  <text x="64" y="34" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.025em" fill="#0B1E3D">
+    KHIDMAT
+    <tspan dx="6" font-weight="700" fill="#0D9488">AI</tspan>
+  </text>
+</svg>
